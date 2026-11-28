@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { startDraft, captureIdea } from './helpers';
 
 // Minimum-usable-product QA. Hard assertions on the bugs the previous
 // agent shipped as "passing": blank lucide icons, broken draft persistence,
@@ -47,9 +48,7 @@ test.describe('DeftWrite MUP QA', () => {
   });
 
   test('draft content survives a reload (no raw JSON dumped into editor)', async ({ page }) => {
-    // Create a draft
-    await page.getByPlaceholder(/Capture an idea/).fill('Persistence Test');
-    await page.getByPlaceholder(/Capture an idea/).press('Enter');
+    await startDraft(page, 'Persistence Test');
 
     // Type into the editor
     const editor = page.locator('.ProseMirror');
@@ -76,40 +75,30 @@ test.describe('DeftWrite MUP QA', () => {
     await expect(reopened).not.toContainText('"doc"');
   });
 
-  test('clicking a draft in the management panel opens it', async ({ page }) => {
-    // Create two drafts
-    for (const t of ['Alpha Draft', 'Beta Draft']) {
-      await page.getByPlaceholder(/Capture an idea/).fill(t);
-    await page.getByPlaceholder(/Capture an idea/).press('Enter');
-    }
+  test('clicking an item in the management panel opens it', async ({ page }) => {
+    await captureIdea(page, 'Alpha Draft');
+    await captureIdea(page, 'Beta Draft');
     // Open the drafts (folder) panel in the right sidebar
     await page.getByTitle('View drafts').click();
     // Click Alpha in the management list
     await page.getByText('Alpha Draft', { exact: true }).last().click();
 
-    // Editor title input should now reflect Alpha
+    // Editor title input should now reflect Alpha (it's the focus slot)
     const titleInput = page.locator('input[placeholder="Untitled"]');
     await expect(titleInput).toHaveValue('Alpha Draft');
   });
 
-  test('writing queue highlights the draft you actually opened', async ({ page }) => {
-    for (const t of ['First Draft', 'Second Draft']) {
-      await page.getByPlaceholder(/Capture an idea/).fill(t);
-    await page.getByPlaceholder(/Capture an idea/).press('Enter');
-    }
-    // "Second Draft" is the Now item; "First Draft" is in the collapsed Ideas
-    // section. Open it and assert it becomes the single highlighted Now item.
-    const sidebar = page.locator('aside').first();
-    await sidebar.getByRole('button', { name: /^Ideas/ }).click();
-    await sidebar.getByText('First Draft', { exact: true }).click();
+  test('the focus slot highlights the article you promoted', async ({ page }) => {
+    await captureIdea(page, 'Second Idea'); // stays an idea
+    await startDraft(page, 'First Article'); // promoted -> focus slot
     const highlighted = page.locator('[data-active-draft="true"]');
     await expect(highlighted).toHaveCount(1);
-    await expect(highlighted).toContainText('First Draft');
+    await expect(highlighted).toContainText('First Article');
+    await expect(highlighted).not.toContainText('Second Idea');
   });
 
   test('markdown export produces real markdown for the current draft', async ({ page }) => {
-    await page.getByPlaceholder(/Capture an idea/).fill('Export Me');
-    await page.getByPlaceholder(/Capture an idea/).press('Enter');
+    await startDraft(page, 'Export Me');
 
     const editor = page.locator('.ProseMirror');
     await editor.click();
@@ -125,8 +114,7 @@ test.describe('DeftWrite MUP QA', () => {
   });
 
   test('docx export downloads a non-empty .docx (ECD-11)', async ({ page }) => {
-    await page.getByPlaceholder(/Capture an idea/).fill('Docx Me');
-    await page.getByPlaceholder(/Capture an idea/).press('Enter');
+    await startDraft(page, 'Docx Me');
     const editor = page.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.type('Body for the docx file.');

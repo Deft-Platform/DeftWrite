@@ -47,6 +47,8 @@ export interface Draft {
   personaId: PersonaId;
   status: DraftStatus;
   priority?: Priority;
+  brief?: string;      // informal bullet/idea brain-dump (ideas only)
+  archived?: boolean;  // archived from the queue
   createdAt: number;
   updatedAt: number;
   outline?: OutlineSection[];

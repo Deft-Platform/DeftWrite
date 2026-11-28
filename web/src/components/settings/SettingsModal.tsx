@@ -21,7 +21,7 @@ const MODELS: Record<string, string[]> = {
 };
 
 export function SettingsModal() {
-  const { aiConfig, setAIConfig, closeSettings, personas, activePersonaId, updatePersona, settingsOpen, visualStyle, setVisualStyle } = useApp();
+  const { aiConfig, setAIConfig, closeSettings, personas, activePersonaId, updatePersona, settingsOpen, visualStyle, setVisualStyle, focusLock, setFocusLock } = useApp();
   const [activeTab, setActiveTab] = useState<SettingsTab>('ai');
   const [apiKey, setApiKey] = useState(aiConfig.apiKey || '');
   const [baseUrl, setBaseUrl] = useState(aiConfig.baseUrl || 'http://localhost:11434/v1');
@@ -284,6 +284,22 @@ export function SettingsModal() {
             </div>
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={() => setFocusLock(!focusLock)}
+          className="w-full mt-5 flex items-start gap-2.5 text-left p-3 rounded-lg border border-slate-700/50 hover:bg-slate-800/40 transition-colors"
+        >
+          <span className={`mt-0.5 w-8 h-[18px] rounded-full shrink-0 relative transition-colors ${focusLock ? 'bg-indigo-500' : 'bg-slate-700'}`}>
+            <span className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-all ${focusLock ? 'left-[18px]' : 'left-0.5'}`} />
+          </span>
+          <span>
+            <span className="block text-xs font-medium text-slate-200">Focus mode</span>
+            <span className="block text-[10px] text-slate-500 leading-relaxed mt-0.5">
+              Lock the focus slot: the article you commit to stays until you Complete or Archive it — no switching or new drafts. Off lets you swap freely.
+            </span>
+          </span>
+        </button>
 
         <div className="flex gap-2 mt-6">
           <Button onClick={handleSave} className="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white text-xs">

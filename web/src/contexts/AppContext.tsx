@@ -31,6 +31,7 @@ const STORAGE_KEY_IDEAS = 'deftwrite-ideas';
 const STORAGE_KEY_SETTINGS = 'deftwrite-settings';
 const STORAGE_KEY_AI = 'deftwrite-ai-config';
 const STORAGE_KEY_FONT = 'deftwrite-font-family';
+const STORAGE_KEY_FOCUS_LOCK = 'deftwrite-focus-lock';
 const STORAGE_KEY_VISUAL_STYLE = 'deftwrite-visual-style';
 
 function loadJSON<T>(key: string, fallback: T): T {
@@ -71,6 +72,13 @@ interface AppState extends PomodoroState {
   createDraft: (title: string, type: ContentType) => void;
   updateDraft: (draftId: string, updates: Partial<Draft>) => void;
   deleteDraft: (draftId: string) => void;
+  // Focus slot + lock (the single article you commit to finishing).
+  focusLock: boolean;
+  setFocusLock: (on: boolean) => void;
+  focusDraft: (draftId: string) => boolean;   // returns false if blocked by the lock
+  completeFocus: () => void;                    // mark the focused article done, free the slot
+  archiveFocus: () => void;                     // archive the focused article, free the slot
+  makeDraftFromIdea: (ideaId: string) => boolean; // double opt-in promote; false if blocked
 
   // Ideas
   ideas: Record<PersonaId, Idea[]>;
@@ -333,6 +341,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [focusLock, setFocusLock] = useState<boolean>(() => loadJSON<boolean>(STORAGE_KEY_FOCUS_LOCK, true));
   const [activeContentType, setActiveContentTypeState] = useState<ContentType>(() => {
     const saved = loadJSON<PersistedSettings>(STORAGE_KEY_SETTINGS, {});
     return (saved.activeContentType as ContentType) || 'article';
@@ -411,6 +420,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     saveJSON(STORAGE_KEY_FONT, fontFamily);
   }, [fontFamily]);
+
+  useEffect(() => {
+    saveJSON(STORAGE_KEY_FOCUS_LOCK, focusLock);
+  }, [focusLock]);
 
   // ── Persistence: visual house style ────────────────────────────────────
   useEffect(() => {
@@ -519,13 +532,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updatedAt: Date.now(),
       comments: [],
     };
+    // Capture does NOT focus it — a new idea sits in the Ideas list until you
+    // jam its brief or promote it to a draft (the double opt-in).
     setDrafts(prev => ({
       ...prev,
       [activePersonaId]: [newDraft, ...(prev[activePersonaId] || [])],
     }));
-    setActiveDraftId(newDraft.id);
-    setActiveContentTypeState(type);
-    setSidebarView('chat');
   }, [activePersonaId]);
 
   const updateDraft = useCallback((draftId: string, updates: Partial<Draft>) => {
@@ -544,6 +556,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
     if (activeDraftId === draftId) setActiveDraftId(null);
   }, [activePersonaId, activeDraftId]);
+
+  // ── Focus slot + lock ──────────────────────────────────────────────────
+  // The slot is "locked" when the focused article is an incomplete, non-archived draft.
+  const focusIsLocked = useCallback((): boolean => {
+    if (!focusLock || !activeDraftId) return false;
+    const cur = (drafts[activePersonaId] || []).find(d => d.id === activeDraftId);
+    return !!cur && !cur.archived && ['draft', 'outlining', 'polish'].includes(cur.status);
+  }, [focusLock, activeDraftId, drafts, activePersonaId]);
+
+  const focusDraft = useCallback((draftId: string): boolean => {
+    if (draftId !== activeDraftId && focusIsLocked()) return false;
+    setActiveDraftId(draftId);
+    const d = (drafts[activePersonaId] || []).find(x => x.id === draftId);
+    if (d?.type) setActiveContentTypeState(d.type);
+    return true;
+  }, [activeDraftId, focusIsLocked, drafts, activePersonaId]);
+
+  const completeFocus = useCallback(() => {
+    if (!activeDraftId) return;
+    updateDraft(activeDraftId, { status: 'published' });
+    setActiveDraftId(null);
+  }, [activeDraftId, updateDraft]);
+
+  const archiveFocus = useCallback(() => {
+    if (!activeDraftId) return;
+    updateDraft(activeDraftId, { archived: true });
+    setActiveDraftId(null);
+  }, [activeDraftId, updateDraft]);
+
+  const makeDraftFromIdea = useCallback((ideaId: string): boolean => {
+    if (ideaId !== activeDraftId && focusIsLocked()) return false;
+    updateDraft(ideaId, { status: 'draft' });
+    setActiveDraftId(ideaId);
+    const d = (drafts[activePersonaId] || []).find(x => x.id === ideaId);
+    if (d?.type) setActiveContentTypeState(d.type);
+    return true;
+  }, [activeDraftId, focusIsLocked, drafts, activePersonaId, updateDraft]);
 
   const addIdea = useCallback((content: string) => {
     const newIdea: Idea = { id: `idea-${Date.now()}`, content, createdAt: Date.now() };
@@ -717,6 +766,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       togglePomodoro, resetPomodoro,
       settingsOpen, openSettings, closeSettings,
       focusMode, toggleFocusMode,
+      focusLock, setFocusLock, focusDraft, completeFocus, archiveFocus, makeDraftFromIdea,
       forceSaveRef,
       draftsPanelOpen, closeDrafts, forceSaveContent,
     }}>

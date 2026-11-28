@@ -1,16 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { reset, startDraft } from './helpers';
 
 // Visual boxes: insert, iterate in the right-hand panel, generate a real SVG
 // (live halo call), co-pilot suggestions, and removal. Generation runs long,
 // so the live tests get a generous timeout.
 
 async function setup(page: import('@playwright/test').Page) {
-  await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await page.waitForLoadState('networkidle');
-  await page.getByPlaceholder(/Capture an idea/).fill('Visual Test');
-    await page.getByPlaceholder(/Capture an idea/).press('Enter');
+  await reset(page);
+  await startDraft(page, 'Visual Test');
 }
 
 const insertVisual = (page: import('@playwright/test').Page) =>
