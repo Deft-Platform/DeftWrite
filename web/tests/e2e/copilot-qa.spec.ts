@@ -1,16 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { reset, startDraft } from './helpers';
 
 // Co-pilot: select a block/section -> the sidebar scopes to it; rewrite actions
 // return a suggestion card you can Accept / Reject / Iterate. The rewrite is a
 // live halo call, so that test gets a generous timeout.
 
 async function newDraft(page: import('@playwright/test').Page, title: string) {
-  await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await page.waitForLoadState('networkidle');
-  await page.getByPlaceholder(/Capture an idea/).fill(title);
-  await page.getByPlaceholder(/Capture an idea/).press('Enter');
+  await reset(page);
+  await startDraft(page, title);
   await page.locator('.ProseMirror').click();
 }
 
