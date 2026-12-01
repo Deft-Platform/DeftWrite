@@ -14,12 +14,15 @@ scaffolded for the future storage/auth layer but not yet wired into the app.
 
 ### Scope (decided)
 
-DeftWrite is the system of record for Ethan's own production. **Out of scope:**
-external task tracking (Jira) and two-way sync with Confluence/DeftDocs — priority
-and status live natively on the draft, not mirrored from somewhere else.
+DeftWrite is the authoring surface and the system of record for Ethan's own
+production. **Out of scope:** external task tracking (Jira) and any Confluence
+sync — priority and status live natively on the draft, not mirrored elsewhere.
 **Feedback** is handled in-app via shareable reviewer links (needs the server +
-auth). **Publishing** is one-way push *out* to a destination (email, LinkedIn,
-DeftDocs as a native target later), never a sync.
+auth; not built yet). **Publishing** has a single target: DeftWrite hands a
+finished draft to **DeftMarketing**, which is the distribution hub that owns the
+idea → publication pipeline across channels (website via DeftWeb, email lists,
+social). No per-channel adapters in DeftWrite, no Confluence. See issue #31;
+gated on DeftWrite's server (#21) and a DeftMarketing API.
 
 ## AI (halo / Gemma)
 
