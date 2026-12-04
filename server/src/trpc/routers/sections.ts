@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { publicProcedure, router } from '../index';
+import { publicProcedure, router } from '../trpc';
 import { sections, drafts, sectionVersions, outlines } from '@deftwrite/db';
 import { eq, and, asc, sql } from 'drizzle-orm';
 

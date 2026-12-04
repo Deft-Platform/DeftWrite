@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { publicProcedure, router } from '../index';
+import { publicProcedure, router } from '../trpc';
 import { drafts, ideas } from '@deftwrite/db';
 import { eq, and, desc } from 'drizzle-orm';
 
@@ -33,7 +33,7 @@ export const draftsRouter = router({
       content: z.string().default(''),
       personaId: z.string(),
       userId: z.string(),
-      contentType: z.enum(['article', 'book', 'social']).default('article'),
+      contentType: z.enum(['post', 'email', 'article', 'whitepaper', 'course', 'book']).default('article'),
     }))
     .mutation(async ({ input, ctx }) => {
       const [row] = await ctx.db.insert(drafts).values({
@@ -48,12 +48,17 @@ export const draftsRouter = router({
       id: z.string(),
       title: z.string().min(1).max(200).optional(),
       content: z.string().optional(),
-      status: z.enum(['not-started', 'draft', 'published', 'archived']).optional(),
+      contentType: z.enum(['post', 'email', 'article', 'whitepaper', 'course', 'book']).optional(),
+      status: z.enum(['not-started', 'outlining', 'draft', 'polish', 'published']).optional(),
+      priority: z.enum(['high', 'med', 'low']).nullable().optional(),
+      brief: z.string().optional(),
+      archived: z.boolean().optional(),
     }))
     .mutation(async ({ input, ctx }) => {
+      const { id, ...fields } = input;
       const [row] = await ctx.db.update(drafts)
-        .set(input)
-        .where(eq(drafts.id, input.id))
+        .set({ ...fields, updatedAt: new Date() })
+        .where(eq(drafts.id, id))
         .returning();
       return row;
     }),

@@ -1,5 +1,4 @@
-import { initTRPC } from '@trpc/server';
-import type { Context } from './context';
+import { router, publicProcedure } from './trpc';
 import { personasRouter } from './routers/personas';
 import { draftsRouter } from './routers/drafts';
 import { ideasRouter } from './routers/ideas';
@@ -9,12 +8,9 @@ import { sectionsRouter } from './routers/sections';
 import { commentsRouter } from './routers/comments';
 import { changesRouter } from './routers/changes';
 
-const trpc = initTRPC.context<Context>().create();
+export { router, publicProcedure };
 
-export const router = trpc.router;
-export const publicProcedure = trpc.procedure;
-
-export const appRouter = trpc.router({
+export const appRouter = router({
   personas: personasRouter,
   drafts: draftsRouter,
   ideas: ideasRouter,

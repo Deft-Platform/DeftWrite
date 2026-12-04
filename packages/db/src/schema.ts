@@ -37,6 +37,9 @@ export const drafts = pgTable('drafts', {
   content: text('content').default(''),
   contentType: varchar('content_type', { length: 20 }).default('article'),
   status: varchar('status', { length: 20 }).default('not-started'),
+  priority: varchar('priority', { length: 10 }),           // high | med | low | null
+  brief: text('brief').default(''),                        // informal idea brain-dump
+  archived: boolean('archived').default(false).notNull(),
   currentFont: varchar('current_font', { length: 50 }).default('Lora'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
