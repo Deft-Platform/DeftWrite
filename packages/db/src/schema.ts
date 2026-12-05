@@ -1,4 +1,4 @@
-import { pgTable, text, varchar, boolean, timestamp, integer, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, varchar, boolean, timestamp, integer, uuid, bigint } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -171,6 +171,26 @@ export const changeRequests = pgTable('change_requests', {
   reviewedAt: timestamp('reviewed_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// --- client_drafts: the live DeftWrite queue, client-owned ids + persona keys.
+// Durable mirror of the app's local-first draft store (the app syncs here; the
+// localStorage copy is the offline cache). Independent of the richer uuid/FK
+// model above so it needs no persona/id reconciliation. ---
+export const clientDrafts = pgTable('client_drafts', {
+  id: text('id').primaryKey(),                      // client id, e.g. draft-1733
+  userId: text('user_id').notNull(),                // bootstrap user id
+  personaKey: text('persona_key').notNull(),        // client persona key, e.g. biz
+  title: text('title').default(''),
+  content: text('content').default(''),             // Tiptap JSON (stringified)
+  contentType: varchar('content_type', { length: 20 }).default('article'),
+  status: varchar('status', { length: 20 }).default('not-started'),
+  priority: varchar('priority', { length: 10 }),    // high | med | low | null
+  brief: text('brief').default(''),
+  archived: boolean('archived').default(false).notNull(),
+  createdAtMs: bigint('created_at_ms', { mode: 'number' }).notNull(),
+  updatedAtMs: bigint('updated_at_ms', { mode: 'number' }).notNull(),
+  syncedAt: timestamp('synced_at').defaultNow().notNull(),
 });
 
 // --- Section Versions (granular version history) ---

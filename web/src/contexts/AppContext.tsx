@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useRef, useEffect, type ReactNode } from 'react';
 import { playPomodoroSound } from '@/lib/pomodoraudio';
 import { DEFAULT_VISUAL_STYLE } from '@/lib/visual';
+import { api, type SyncDraftRow } from '@/lib/backend';
 
 interface VisualSnapshot {
   id: string;
@@ -393,10 +394,80 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSelectedVisualId(visualId);
   }, []);
 
-  // ── Persistence: drafts ────────────────────────────────────────────────
+  // ── Persistence: drafts (localStorage = offline cache) ─────────────────
   useEffect(() => {
     saveJSON(STORAGE_KEY_DRAFTS, drafts);
   }, [drafts]);
+
+  // ── Server sync: local-first draft store mirrored to the backend ───────
+  // The backend is the durable store; localStorage above is the offline cache.
+  // On load we hydrate from the server (or migrate local drafts up if it's
+  // empty); a single effect then pushes adds/edits/removes. All best-effort:
+  // if the server is unreachable the app keeps working on localStorage.
+  const syncUserRef = useRef<string | null>(null);
+  const [syncReady, setSyncReady] = useState(false);
+  const syncedSnapshotRef = useRef<Map<string, number>>(new Map());
+
+  const draftToRow = useCallback((d: Draft, personaKey: string, userId: string): SyncDraftRow => ({
+    id: d.id, userId, personaKey,
+    title: d.title ?? '', content: d.content ?? '', contentType: d.type ?? 'article',
+    status: d.status ?? 'not-started', priority: d.priority ?? null, brief: d.brief ?? '',
+    archived: !!d.archived, createdAtMs: d.createdAt, updatedAtMs: d.updatedAt,
+  }), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const boot = await api.bootstrap();
+        if (cancelled) return;
+        syncUserRef.current = boot.userId;
+        const rows = await api.pull(boot.userId);
+        if (cancelled) return;
+        if (rows.length > 0) {
+          // Server is source of truth: hydrate state from it.
+          const grouped: Record<string, Draft[]> = { ethan: [], tess: [], piper: [], biz: [], ent: [], pseudo: [] };
+          for (const r of rows) {
+            (grouped[r.personaKey] ??= []).push({
+              id: r.id, title: r.title, content: r.content, type: r.contentType as Draft['type'],
+              personaId: r.personaKey as Draft['personaId'], status: r.status as Draft['status'],
+              priority: (r.priority as Draft['priority']) ?? undefined, brief: r.brief,
+              archived: r.archived, createdAt: r.createdAtMs, updatedAt: r.updatedAtMs, comments: [],
+            });
+          }
+          syncedSnapshotRef.current = new Map(rows.map(r => [r.id, r.updatedAtMs]));
+          setDrafts(grouped as Record<PersonaId, Draft[]>);
+        }
+        // If the server was empty, the push effect below migrates local drafts up.
+      } catch {
+        /* offline — keep running on localStorage */
+      } finally {
+        if (!cancelled) setSyncReady(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    const userId = syncUserRef.current;
+    if (!syncReady || !userId) return;
+    const seen = new Set<string>();
+    for (const [personaKey, list] of Object.entries(drafts)) {
+      for (const d of list) {
+        seen.add(d.id);
+        if (syncedSnapshotRef.current.get(d.id) !== d.updatedAt) {
+          syncedSnapshotRef.current.set(d.id, d.updatedAt);
+          api.pushDraft(draftToRow(d, personaKey, userId)).catch(() => {});
+        }
+      }
+    }
+    for (const id of [...syncedSnapshotRef.current.keys()]) {
+      if (!seen.has(id)) {
+        syncedSnapshotRef.current.delete(id);
+        api.removeDraft(id).catch(() => {});
+      }
+    }
+  }, [drafts, syncReady, draftToRow]);
 
   // ── Persistence: ideas ─────────────────────────────────────────────────
   useEffect(() => {

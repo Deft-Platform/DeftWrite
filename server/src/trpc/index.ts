@@ -7,6 +7,7 @@ import { settingsRouter } from './routers/settings';
 import { sectionsRouter } from './routers/sections';
 import { commentsRouter } from './routers/comments';
 import { changesRouter } from './routers/changes';
+import { syncRouter } from './routers/sync';
 
 export { router, publicProcedure };
 
@@ -19,6 +20,7 @@ export const appRouter = router({
   sections: sectionsRouter,
   comments: commentsRouter,
   changes: changesRouter,
+  sync: syncRouter,
 });
 
 export type AppRouter = typeof appRouter;
