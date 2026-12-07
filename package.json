@@ -6,8 +6,9 @@
     "drizzle-orm": "0.38.4"
   },
   "scripts": {
+    "start": "bash scripts/start-local.sh",
     "dev": "bun run --filter web dev",
-    "dev:all": "concurrently -n server,web -c blue,magenta 'bun --filter server dev' 'bun --filter web dev'",
+    "dev:all": "concurrently -n server,web -c blue,magenta 'bun --filter @deftwrite/server dev' 'bun --filter @deftwrite/web dev'",
     "db:generate": "bun --filter @deftwrite/db db:generate",
     "db:migrate": "bun --filter @deftwrite/db db:migrate",
     "db:studio": "bun --filter @deftwrite/db db:studio",

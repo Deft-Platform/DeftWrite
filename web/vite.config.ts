@@ -56,12 +56,18 @@ export default defineConfig({
     },
   },
   server: {
+    // Fixed DeftWrite port so the local URL is stable and bookmarkable
+    // (http://localhost:5280). strictPort means it fails loudly instead of
+    // drifting to 5174/5175 when something else holds the port. Playwright
+    // overrides this via `--port` on the CLI.
+    port: Number(process.env.DEFTWRITE_WEB_PORT || 5280),
+    strictPort: true,
     // Auto-open the browser on `bun run dev` for a one-command local launch.
     // Suppressed under the Playwright test server (DEFTWRITE_NO_OPEN=1).
     open: !process.env.DEFTWRITE_NO_OPEN,
     proxy: {
       '/trpc': {
-        target: 'http://localhost:3001',
+        target: `http://localhost:${process.env.DEFTWRITE_API_PORT || 3280}`,
         changeOrigin: true,
       },
       ...(halo
